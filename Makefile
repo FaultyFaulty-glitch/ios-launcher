@@ -1,6 +1,6 @@
 export ARCHS := arm64
 PACKAGE_FORMAT = ipa
-TARGET := iphone:clang:latest:14.0:13.5
+TARGET := iphone:clang:latest:15.0
 #TARGET := iphone:clang:16.5:14.0
 INSTALL_TARGET_PROCESSES = Geode
 
@@ -16,7 +16,7 @@ Geode_CODESIGN_FLAGS = -Sentitlements.xml
 endif
 
 Geode_FILES = $(wildcard src/*.m) $(wildcard src/*.mm) $(wildcard src/views/*.m) $(wildcard src/components/*.m) $(wildcard src/LCUtils/*.m) fishhook/fishhook.c $(wildcard MSColorPicker/MSColorPicker/*.m) $(wildcard GCDWebServer/GCDWebServer/*/*.m)
-Geode_FRAMEWORKS = UIKit CoreGraphics Security
+Geode_FRAMEWORKS = UIKit CoreGraphics Security QuartzCore
 #Geode_CFLAGS = -fobjc-arc -IGCDWebServer/GCDWebServer/Core -IGCDWebServer/GCDWebServer/Requests -IGCDWebServer/GCDWebServer/Responses -Wno-deprecated-declarations
 Geode_CFLAGS = -fobjc-arc -IGCDWebServer/GCDWebServer/Core -IGCDWebServer/GCDWebServer/Requests -IGCDWebServer/GCDWebServer/Responses
 #Geode_CCFLAGS = -std=c++20 -I./include
@@ -28,7 +28,7 @@ $(APPLICATION_NAME)_LDFLAGS = -e _GeodeMain -rpath @loader_path/Frameworks
 #$(APPLICATION_NAME)_LDFLAGS = -e _GeodeMain -rpath @loader_path/Frameworks -L./libs -lLIEF -lstdc++
 
 include $(THEOS_MAKE_PATH)/application.mk
-SUBPROJECTS += ZSign TweakLoader WebServerLib PlatformConsole TestJITLess EnterpriseLoader CAHighFPS
+SUBPROJECTS += ZSign TweakLoader WebServerLib PlatformConsole TestJITLess EnterpriseLoader
 include $(THEOS_MAKE_PATH)/aggregate.mk
 
 

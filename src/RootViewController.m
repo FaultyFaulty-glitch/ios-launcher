@@ -155,13 +155,13 @@ extern NSString* g_commitHash;
 	    [self.launchButton addTarget:self action:@selector(launchGame) forControlEvents:UIControlEventTouchUpInside];
 	} else {
 		[self.optionalTextLabel setHidden:NO];
-		if (![VerifyInstall verifyGDAuthenticity] && ![VerifyInstall verifyGDInstalled]) {
+		if (![VerifyInstall verifyGDInstalled]) {
 			self.launchButton.frame = CGRectMake(self.view.center.x - 85, CGRectGetMaxY(self.optionalTextLabel.frame) + 15, 110, 45);
 			self.settingsButton.frame = CGRectMake(self.view.center.x + 30, CGRectGetMaxY(self.optionalTextLabel.frame) + 15, 45, 45);
-			self.optionalTextLabel.text = @"launcher.status.not-verified".loc;
-			[self.launchButton setTitle:@"launcher.verify-gd".loc forState:UIControlStateNormal];
+			self.optionalTextLabel.text = @"Select your Geometry Dash IPA";
+			[self.launchButton setTitle:@"Import IPA" forState:UIControlStateNormal];
 			[self.launchButton setImage:[[UIImage systemImageNamed:@"checkmark.circle"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] forState:UIControlStateNormal];
-			[self.launchButton addTarget:self action:@selector(verifyGame) forControlEvents:UIControlEventTouchUpInside];
+			[self.launchButton addTarget:self action:@selector(pickLocalGame) forControlEvents:UIControlEventTouchUpInside];
 		} else if (![VerifyInstall verifyGDInstalled] || ![VerifyInstall verifyGeodeInstalled]) {
 			self.launchButton.frame = CGRectMake(self.launchButton.frame.origin.x, CGRectGetMaxY(self.optionalTextLabel.frame) + 10, 140, 45);
 			self.settingsButton.frame = CGRectMake(self.settingsButton.frame.origin.x, CGRectGetMaxY(self.optionalTextLabel.frame) + 10, 45, 45);
@@ -435,8 +435,12 @@ extern NSString* g_commitHash;
 	[self updateState];
 }
 
-- (void)verifyGame {
-	[VerifyInstall startVerifyGDAuth:self];
+- (void)pickLocalGame {
+	UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
+        initWithDocumentTypes:@[@"public.data"] inMode:UIDocumentPickerModeImport];
+    picker.delegate = (id<UIDocumentPickerDelegate>)self;
+    picker.view.tag = 21741;
+    [self presentViewController:picker animated:YES completion:nil];
 }
 
 - (void)showSettings {
@@ -508,85 +512,11 @@ extern NSString* g_commitHash;
 	[[GeodeInstaller alloc] checkUpdates:self download:YES];
 }
 - (void)downloadGame {
-	if (![Utils isSandboxed]) { // since jit doesnt work anyways... why would we install it twice??
-		if (![VerifyInstall verifyGeodeInstalled]) {
-			self.optionalTextLabel.text = @"launcher.status.download-geode".loc;
-			[[[GeodeInstaller alloc] init] startInstall:self ignoreRoot:NO];
-		} else {
-			[Utils showNotice:self title:@"launcher.notice.ts.install".loc];
-		}
-		return;
-	}
-	if (![VerifyInstall verifyGDAuthenticity]) {
-		[Utils showError:self title:@"launcher.status.not-verified".loc error:nil];
-		return;
-	}
-	[self.launchButton setEnabled:NO];
-	[UIApplication sharedApplication].idleTimerDisabled = YES;
-	if ([VerifyInstall verifyGDInstalled] && ![VerifyInstall verifyGeodeInstalled]) {
-		[[[GeodeInstaller alloc] init] startInstall:self ignoreRoot:NO];
-	} else {
-		if (![VerifyInstall verifyGDAuthenticity])
-			return AppLog(@"GD not verified! Not installing!");
-		if (LOCAL_BUILD == 1) {
-			AppLog(@"Downloading locally");
-			NSURLSession* session = [NSURLSession sessionWithConfiguration:[NSURLSessionConfiguration defaultSessionConfiguration] delegate:self delegateQueue:nil];
-			downloadTask = [session downloadTaskWithURL:[NSURL URLWithString:@LOCAL_URL]];
-			[downloadTask resume];
-			return;
-		}
-		// this is all so unnecessary, just use import IPA if you're that desperate
-		NSData* b64Data = [[NSData alloc] initWithBase64EncodedString:@"__KEY_PART2__" options:0];
-		if (!b64Data) {
-			[Utils showError:self title:@"launcher.error.non".loc error:nil];
-			[self updateState];
-			return;
-		}
-		NSString* b64 = [[NSString alloc] initWithData:b64Data encoding:NSUTF8StringEncoding];
-		[self.progressBar setHidden:NO];
-		NSURLRequest* request2 = [NSURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"%@", b64]]];
-		NSURLSession* session2 = [NSURLSession sessionWithConfiguration:[NSURLSessionConfiguration defaultSessionConfiguration]];
-		NSURLSessionDataTask* dataTask = [session2 dataTaskWithRequest:request2 completionHandler:^(NSData* data, NSURLResponse* response, NSError* error) {
-			if (error) {
-				return dispatch_async(dispatch_get_main_queue(), ^{
-					[Utils showError:self title:@"launcher.error.req-failed".loc error:error];
-					[self updateState];
-					AppLog(@"Error during request: %@", error);
-				});
-			}
-			if (data) {
-				NSString* keyData = [[NSString stringWithFormat:@"%@__KEY_PART1__", [[NSString alloc] initWithData:data
-																										  encoding:NSUTF8StringEncoding]] stringByReplacingOccurrencesOfString:@"\n"
-																																									withString:@""];
-				NSString* eStr = @"__DOWNLOAD_LINK__";
-				NSData* dataToDecrypt = [[NSData alloc] initWithBase64EncodedString:eStr options:0];
-				NSString* decoded = [[NSString alloc] initWithData:[Utils decryptData:dataToDecrypt withKey:keyData] encoding:NSUTF8StringEncoding];
-
-				NSData* decodedb64Data = [[NSData alloc] initWithBase64EncodedString:decoded options:0];
-				if (!decodedb64Data) {
-					dispatch_async(dispatch_get_main_queue(), ^{
-						[Utils showError:self title:@"launcher.error.req-failed".loc error:nil];
-						[self updateState];
-						AppLog(@"Error during decoding, data is invalid.");
-					});
-					return;
-				}
-				NSString* decb64 = [[NSString alloc] initWithData:decodedb64Data encoding:NSUTF8StringEncoding];
-				dispatch_async(dispatch_get_main_queue(), ^{
-					NSURLSession* session = [NSURLSession sessionWithConfiguration:[NSURLSessionConfiguration defaultSessionConfiguration] delegate:self delegateQueue:nil];
-					downloadTask = [session downloadTaskWithURL:[NSURL URLWithString:decb64]];
-					[downloadTask resume];
-				});
-			} else {
-				dispatch_async(dispatch_get_main_queue(), ^{
-					[Utils showError:self title:@"launcher.error.req-failed".loc error:nil];
-					[self updateState];
-					AppLog(@"Error during request, data is invalid.");
-				});
-			}
-		}];
-		[dataTask resume];
-	}
+    if (![VerifyInstall verifyGDInstalled]) {
+        [self pickLocalGame];
+    } else if (![VerifyInstall verifyGeodeInstalled]) {
+        [[[GeodeInstaller alloc] init] startInstall:self ignoreRoot:NO];
+    }
 }
 
 - (void)signAppWithSafeMode:(void (^)(BOOL success, NSString* error))completionHandler {
@@ -1321,7 +1251,16 @@ extern NSString* g_commitHash;
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController*)controller didPickDocumentsAtURLs:(nonnull NSArray<NSURL*>*)urls {
-	NSURL* folderURL = urls.firstObject;
+	if (controller.view.tag == 21741) {
+        NSURL *ipa = urls.firstObject;
+        if (!ipa.isFileURL || ![ipa.pathExtension.lowercaseString isEqualToString:@"ipa"]) {
+            [Utils showError:self title:@"Select a .ipa file" error:nil];
+            return;
+        }
+        [VerifyInstall startGDInstall:self url:ipa];
+        return;
+    }
+    NSURL* folderURL = urls.firstObject;
 	// mini "hack" to get around this
 	if ([folderURL startAccessingSecurityScopedResource]) {
 		NSFileManager* fm = [NSFileManager defaultManager];

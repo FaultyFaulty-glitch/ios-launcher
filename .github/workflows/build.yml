@@ -48,12 +48,6 @@ jobs:
           echo "installing sdk !!"
           $THEOS/bin/install-sdk iPhoneOS16.5
 
-      - name: Replace Download Link
-        run: |
-          sed -i 's|__DOWNLOAD_LINK__|${{ secrets.GD_DOWNLOAD }}|' src/RootViewController.m
-          sed -i 's|__KEY_PART1__|${{ secrets.KEYONE }}|' src/RootViewController.m
-          sed -i 's|__KEY_PART2__|${{ secrets.KEYTWO }}|' src/RootViewController.m
-
       - name: Replace Metadata Keywords
         run: |
           sed -i "s|__COMMIT_HASH__|$(git rev-parse --short "$GITHUB_SHA")|" src/main.m
@@ -62,48 +56,8 @@ jobs:
         run: |
           git submodule update --init --recursive
           make package FINALPACKAGE=1 STRIP=0
-          make clean
-          make package FINALPACKAGE=1 STRIP=0 TROLLSTORE=1
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@main
+      - uses: actions/upload-artifact@v4
         with:
-          name: GeodeLauncher
-          path: packages/*.*
-  publish:
-    name: Publish
-    runs-on: ubuntu-latest
-    needs: build
-    if: github.ref == 'refs/heads/main'
-    steps:
-    - name: Checkout
-      uses: actions/checkout@v4
-
-    - name: Declare Version Variables
-      id: ref
-      run: |
-        echo "version=$(cat VERSION | xargs)" >> $GITHUB_OUTPUT
-        echo "hash=$(git rev-parse --short "$GITHUB_SHA")" >> $GITHUB_OUTPUT
-
-    - name: Download Artifacts
-      uses: actions/download-artifact@v4
-      with:
-        path: ${{ github.workspace }}/artifacts
-
-    - name: Rename files
-      run: |
-        mv artifacts/GeodeLauncher/com.geode.launcher_${{ steps.ref.outputs.version }}.ipa artifacts/GeodeLauncher/com.geode.launcher_${{ steps.ref.outputs.hash }}.ipa
-        mv artifacts/GeodeLauncher/com.geode.launcher_${{ steps.ref.outputs.version }}.tipa artifacts/GeodeLauncher/com.geode.launcher_${{ steps.ref.outputs.hash }}.tipa
-
-    - name: Update Development Release
-      uses: andelf/nightly-release@main
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        #tag_name: v999999.9.9 # thanks cvolton
-        tag_name: nightly
-        name: 'Development Release'
-        body: Geode iOS development release for commit ${{ github.sha }}. This is meant for developers. Please look below this release for the latest stable release.
-        files: |
-          ./artifacts/GeodeLauncher/*.ipa
-          ./artifacts/GeodeLauncher/*.tipa
+          name: Geode-LC
+          path: packages/*.ipa
+          if-no-files-found: error
