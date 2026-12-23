@@ -441,7 +441,7 @@ extern NSString* g_commitHash;
 
 - (void)pickLocalGame {
 	UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
-        initWithDocumentTypes:@[@"public.data"] inMode:UIDocumentPickerModeImport];
+        initForOpeningContentTypes:@[UTTypeData] asCopy:YES];
     picker.delegate = (id<UIDocumentPickerDelegate>)self;
     picker.view.tag = 21741;
     [self presentViewController:picker animated:YES completion:nil];

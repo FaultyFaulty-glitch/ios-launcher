@@ -6,6 +6,7 @@
 
 static const NSInteger targetFPS = 120;
 static void (*originalFPS)(CADisplayLink *, SEL, NSInteger);
+API_AVAILABLE(ios(15.0))
 static void (*originalRange)(CADisplayLink *, SEL, CAFrameRateRange);
 static void (*originalInterval)(CADisplayLink *, SEL, NSInteger);
 static void (*originalAdd)(CADisplayLink *, SEL, NSRunLoop *, NSRunLoopMode);
