@@ -385,6 +385,7 @@ void* new_dlsym(void* __handle, const char* __symbol) {
 // }
 
 extern void InstallForceProMotion(void);
+
 static NSString* invokeAppMain(NSString* selectedApp, NSString* selectedContainer, BOOL safeMode, int argc, char* argv[]) {
 	NSString* appError = nil;
 	if (![gcUserDefaults boolForKey:@"JITLESS"]) {
@@ -493,6 +494,19 @@ static NSString* invokeAppMain(NSString* selectedApp, NSString* selectedContaine
 			}
 		}
 
+		NSString* caHighFPSPath = [tweakFolder stringByAppendingPathComponent:@"CAHighFPS.dylib"];
+		if ([gcUserDefaults boolForKey:@"USE_MAX_FPS"]) {
+			//loadFramework(@"ANGLEGLKit");
+			//loadFramework(@"libEGL");
+			//loadFramework(@"libGLESv2");
+			if (![fm fileExistsAtPath:caHighFPSPath]) {
+				AppLog(@"[invokeAppMain] Creating CAHighFPS.dylib symlink");
+				remove(caHighFPSPath.UTF8String);
+				NSString* target = [NSBundle.mainBundle.privateFrameworksPath stringByAppendingPathComponent:@"CAHighFPS.dylib"];
+				symlink(target.UTF8String, caHighFPSPath.UTF8String);
+			}
+			setenv("ANGLEGLKit", "1", 1);
+		}
 	} else {
 		AppLog(@"[invokeAppMain] Couldn't find tweak folder!");
 	}
@@ -652,10 +666,13 @@ static NSString* invokeAppMain(NSString* selectedApp, NSString* selectedContaine
 	//  UIAGuestHooksInit();
 
 	// Preload executable to bypass RT_NOLOAD
-	if (!safeMode && [gcUserDefaults boolForKey:@"FORCE_PROMOTION"] && UIScreen.mainScreen.maximumFramesPerSecond >= 120) {
-        if (@available(iOS 15.0, *)) InstallForceProMotion();
-    }
-    uint32_t appIndex = _dyld_image_count();
+	// Install before counting images. Loading MetalKit can change the image count.
+	if (@available(iOS 15.0, *)) {
+		if (!safeMode && [gcUserDefaults boolForKey:@"FORCE_PROMOTION"] &&
+		    ![gcUserDefaults boolForKey:@"USE_MAX_FPS"] && UIScreen.mainScreen.maximumFramesPerSecond >= 120)
+			InstallForceProMotion();
+	}
+	uint32_t appIndex = _dyld_image_count();
 	appMainImageIndex = appIndex;
 
 	void* appHandle = dlopen(appExecPath, RTLD_LAZY | RTLD_GLOBAL | RTLD_FIRST);
@@ -716,8 +733,6 @@ int GeodeMain(int argc, char* argv[]) {
 	NSLog(@"ignore: %@", dispatch_get_main_queue());
 	gcMainBundle = [NSBundle mainBundle];
 	gcUserDefaults = [Utils getPrefs];
-    NSNumber *oldFPS = [gcUserDefaults objectForKey:@"USE_MAX_FPS"];
-    [gcUserDefaults registerDefaults:@{@"FORCE_PROMOTION": oldFPS ?: @YES}];
 	gcSharedDefaults = [[NSUserDefaults alloc] initWithSuiteName:[GCSharedUtils appGroupID]];
 	gcAppUrlScheme = NSBundle.mainBundle.infoDictionary[@"CFBundleURLTypes"][0][@"CFBundleURLSchemes"][0];
 

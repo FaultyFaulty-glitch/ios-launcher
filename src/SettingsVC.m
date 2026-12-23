@@ -419,7 +419,7 @@ extern NSString *g_commitHash;
 				[[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
 			}
 		} custom:nil],
-		[Setting simpleCreate:@"Install IPA" type:SettingTypeButton action:^{
+		[Setting simpleCreate:@"Import IPA" type:SettingTypeButton action:^{
 			// Import IPA
 			_isImportCert = NO;
 			_isImportIPA = YES;
@@ -440,7 +440,12 @@ extern NSString *g_commitHash;
 			picker.allowsMultipleSelection = NO;
 			[self presentViewController:picker animated:YES completion:nil];
 		} custom:nil],
-		[Setting create:@"ForceProMotion (120 FPS)" type:SettingTypeToggle disabled:nil visible:nil prefsKey:@"FORCE_PROMOTION" switchTag:29 action:nil custom:nil],
+		[Setting create:@"ForceProMotion (120 FPS)" type:SettingTypeToggle disabled:^BOOL() {
+			if (@available(iOS 15.0, *)) {
+				return UIScreen.mainScreen.maximumFramesPerSecond < 120 || [[Utils getPrefs] boolForKey:@"USE_MAX_FPS"];
+			}
+			return YES;
+		} visible:nil prefsKey:@"FORCE_PROMOTION" switchTag:29 action:nil custom:nil],
 		[Setting create:@"general.enable-updates".loc type:SettingTypeToggle disabled:nil visible:nil prefsKey:@"UPDATE_AUTOMATICALLY" switchTag:0 action:nil custom:nil],
 		[Setting simpleCreate:@"general.check-updates".loc type:SettingTypeButton action:^{
 			if ([VerifyInstall verifyGeodeInstalled]) {

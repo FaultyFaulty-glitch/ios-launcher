@@ -16,6 +16,7 @@ static void (*originalMetalDidMove)(MTKView *, SEL);
 // UIKit can implement one setter in terms of another. Let nested calls through.
 static _Thread_local BOOL applyingRate;
 
+API_AVAILABLE(ios(15.0))
 static CAFrameRateRange targetRange(void) {
     return CAFrameRateRangeMake(targetFPS, targetFPS, targetFPS);
 }
@@ -27,6 +28,7 @@ static void forceFPS(CADisplayLink *link, SEL cmd, NSInteger fps) {
     applyingRate = NO;
 }
 
+API_AVAILABLE(ios(15.0))
 static void forceRange(CADisplayLink *link, SEL cmd, CAFrameRateRange range) {
     if (applyingRate) return originalRange(link, cmd, range);
     applyingRate = YES;
@@ -34,6 +36,7 @@ static void forceRange(CADisplayLink *link, SEL cmd, CAFrameRateRange range) {
     applyingRate = NO;
 }
 
+API_AVAILABLE(ios(15.0))
 static void requestRate(CADisplayLink *link) {
     if (originalRange) {
         link.preferredFrameRateRange = targetRange();
@@ -42,6 +45,7 @@ static void requestRate(CADisplayLink *link) {
     }
 }
 
+API_AVAILABLE(ios(15.0))
 static void forceInterval(CADisplayLink *link, SEL cmd, NSInteger interval) {
     if (applyingRate) return originalInterval(link, cmd, interval);
     // This legacy API takes a frame divisor. One requests every refresh.
@@ -51,6 +55,7 @@ static void forceInterval(CADisplayLink *link, SEL cmd, NSInteger interval) {
     requestRate(link);
 }
 
+API_AVAILABLE(ios(15.0))
 static void addToLoop(CADisplayLink *link, SEL cmd, NSRunLoop *loop, NSRunLoopMode mode) {
     originalAdd(link, cmd, loop, mode);
     requestRate(link);
@@ -79,6 +84,7 @@ static void metalDidMove(MTKView *view, SEL cmd) {
     } \
 } while (0)
 
+API_AVAILABLE(ios(15.0))
 void InstallForceProMotion(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{

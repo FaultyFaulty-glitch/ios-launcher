@@ -45,30 +45,56 @@ BOOL hasDoneUpdate = NO;
 }
 
 + (void)startVerifyGDAuth:(RootViewController*)root {
-	UIAlertController* alert = [UIAlertController alertControllerWithTitle:@"launcher.verify-gd.title".loc message:@"Open Geometry Dash to check your Home Screen installation. Leave the field blank for automatic detection, or enter the 10-character SideStore team ID. Return here to install your IPA for mods."
+	UIAlertController* alert = [UIAlertController alertControllerWithTitle:@"launcher.verify-gd.title".loc message:@"Open Geometry Dash to check your Home Screen installation. Leave the field blank for automatic detection, or enter the signed Geometry Dash bundle ID or your 10-character team ID. Return to Geode after the game opens."
 															preferredStyle:UIAlertControllerStyleAlert];
 
 	[alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
-        field.placeholder = @"SideStore team ID (optional)";
-        field.autocapitalizationType = UITextAutocapitalizationTypeAllCharacters;
+        field.placeholder = @"Bundle ID or team ID (optional)";
+        field.autocapitalizationType = UITextAutocapitalizationTypeNone;
         field.autocorrectionType = UITextAutocorrectionTypeNo;
     }];
     __weak UIAlertController *weakAlert = alert;
     UIAlertAction* launchAction = [UIAlertAction actionWithTitle:@"common.ok".loc style:UIAlertActionStyleDefault handler:^(UIAlertAction* _Nonnull action) {
 		NSString *base = @"com.robtop.geometryjump";
-        NSString *team = [[weakAlert.textFields.firstObject.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] uppercaseString];
-        BOOL automatic = !team.length;
-        if (automatic) {
-            NSString *suffix = NSBundle.mainBundle.bundleIdentifier.pathExtension;
-            team = suffix.length == 10 ? suffix.uppercaseString : [GCSharedUtils teamIdentifier];
-        }
-        NSCharacterSet *invalid = [[NSCharacterSet characterSetWithCharactersInString:@"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"] invertedSet];
-        BOOL valid = team.length == 10 && [team rangeOfCharacterFromSet:invalid].location == NSNotFound;
-        BOOL canLaunch = valid && [VerifyInstall canLaunchAppWithBundleID:[base stringByAppendingFormat:@".%@", team]];
-        if (automatic && !canLaunch)
-            canLaunch = [VerifyInstall canLaunchAppWithBundleID:base];
+		NSString *input = [weakAlert.textFields.firstObject.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+		NSMutableOrderedSet<NSString *> *ids = [NSMutableOrderedSet orderedSet];
+		if ([input containsString:@"."]) {
+			// Accept a custom ID only if it identifies GD or the system reports the GD executable.
+			NSString *lower = input.lowercaseString;
+			BOOL known = [lower containsString:@"geometryjump"] || [lower containsString:@"geometrydash"];
+			if (!known) {
+				Class proxy = NSClassFromString(@"LSApplicationProxy");
+				SEL lookup = NSSelectorFromString(@"applicationProxyForIdentifier:");
+				if ([proxy respondsToSelector:lookup]) {
+					id (*findApp)(id, SEL, NSString *) = (void *)[proxy methodForSelector:lookup];
+					id app = findApp(proxy, lookup, input);
+					SEL executable = NSSelectorFromString(@"bundleExecutable");
+					if ([app respondsToSelector:executable]) {
+						id (*name)(id, SEL) = (void *)[app methodForSelector:executable];
+						known = [@"GeometryJump" isEqual:name(app, executable)];
+					}
+				}
+			}
+			if (known) [ids addObject:input];
+		} else {
+			if (!input.length) [ids addObject:base];
+			NSString *team = input.length ? input.uppercaseString : NSBundle.mainBundle.bundleIdentifier.pathExtension;
+			if (!input.length && team.length != 10) team = [GCSharedUtils teamIdentifier];
+			NSCharacterSet *invalid = [[NSCharacterSet characterSetWithCharactersInString:@"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"] invertedSet];
+			if (team.length == 10 && [team rangeOfCharacterFromSet:invalid].location == NSNotFound) {
+				[ids addObject:[base stringByAppendingFormat:@".%@", team]];
+				[ids addObject:[team stringByAppendingFormat:@".%@", base]];
+			}
+		}
+		BOOL canLaunch = NO;
+		for (NSString *candidate in ids) {
+			if ([VerifyInstall canLaunchAppWithBundleID:candidate]) {
+				canLaunch = YES;
+				break;
+			}
+		}
 		if (!canLaunch) {
-			UIAlertController* resultAlert = [UIAlertController alertControllerWithTitle:@"Error" message:@"Could not open Geometry Dash. Check that the app opens from your Home Screen and that its SideStore signing is current. Try its team ID or use Settings → Install IPA."
+			UIAlertController* resultAlert = [UIAlertController alertControllerWithTitle:@"Error" message:@"Could not open Geometry Dash. Check that the app opens from your Home Screen and that its SideStore signing is current. Try its signed bundle ID or use Settings → Import IPA."
 																		  preferredStyle:UIAlertControllerStyleAlert];
 			UIAlertAction* okAction = [UIAlertAction actionWithTitle:@"common.ok".loc style:UIAlertActionStyleDefault handler:nil];
 			[resultAlert addAction:okAction];
