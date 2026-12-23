@@ -419,6 +419,28 @@ extern NSString *g_commitHash;
 				[[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
 			}
 		} custom:nil],
+		[Setting simpleCreate:@"Install IPA" type:SettingTypeButton action:^{
+			// Import IPA
+			_isImportCert = NO;
+			_isImportIPA = YES;
+			UTType* type = [UTType typeWithIdentifier:@"com.apple.itunes.ipa"];
+			if (!type) {
+				type = [UTType typeWithFilenameExtension:@"ipa"];
+			}
+			if (!type) {
+				type = [UTType typeWithIdentifier:@"public.data"];
+			}
+			if (!type) {
+				// what is going on apple
+				AppLog(@"Couldn't find any valid UTType. Not opening to prevent crashing.");
+				return;
+			}
+			UIDocumentPickerViewController* picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[ type ] asCopy:YES];
+			picker.delegate = self;
+			picker.allowsMultipleSelection = NO;
+			[self presentViewController:picker animated:YES completion:nil];
+		} custom:nil],
+		[Setting create:@"ForceProMotion (120 FPS)" type:SettingTypeToggle disabled:nil visible:nil prefsKey:@"FORCE_PROMOTION" switchTag:29 action:nil custom:nil],
 		[Setting create:@"general.enable-updates".loc type:SettingTypeToggle disabled:nil visible:nil prefsKey:@"UPDATE_AUTOMATICALLY" switchTag:0 action:nil custom:nil],
 		[Setting simpleCreate:@"general.check-updates".loc type:SettingTypeButton action:^{
 			if ([VerifyInstall verifyGeodeInstalled]) {
@@ -1084,26 +1106,6 @@ extern NSString *g_commitHash;
 			// 	[Utils showNotice:self title:@"patch"];
 			// }];
 		} custom:nil],
-		[Setting simpleCreate:@"developer.importipa".loc type:SettingTypeButton action:^{
-			// Import IPA
-			_isImportIPA = true;
-			UTType* type = [UTType typeWithIdentifier:@"com.apple.itunes.ipa"];
-			if (!type) {
-				type = [UTType typeWithFilenameExtension:@"ipa"];
-			}
-			if (!type) {
-				type = [UTType typeWithIdentifier:@"public.data"];
-			}
-			if (!type) {
-				// what is going on apple
-				AppLog(@"Couldn't find any valid UTType. Not opening to prevent crashing.");
-				return;
-			}
-			UIDocumentPickerViewController* picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[ type ] asCopy:YES];
-			picker.delegate = self;
-			picker.allowsMultipleSelection = NO;
-			[self presentViewController:picker animated:YES completion:nil];
-		} custom:nil],
 		[Setting simpleCreate:@"App Reinstall".loc type:SettingTypeButton action:^{
 			// TS App Reinstall
 			NSURL* url = [NSURL URLWithString:[[NSUserDefaults standardUserDefaults] stringForKey:@"DEV_REINSTALL_ADDR"]];
@@ -1648,7 +1650,10 @@ extern NSString *g_commitHash;
 	case 27:
 		[Utils toggleKey:@"WAIT_DEBUGGER"];
 		break;
-	case 28:
+	case 29:
+        [[Utils getPrefs] setBool:sender.isOn forKey:@"FORCE_PROMOTION"];
+        break;
+    case 28:
 		[Utils toggleKey:@"FORCE_NON_TXM"];
 		break;
 	}
@@ -1726,6 +1731,11 @@ extern NSString *g_commitHash;
 }
 
 #pragma mark - Document Delegate Funcs (for importing cert mainly)
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController*)controller {
+    _isImportIPA = NO;
+    _isImportCert = NO;
+}
+
 - (void)documentPicker:(UIDocumentPickerViewController*)controller didPickDocumentAtURL:(NSURL*)url {
 }
 
@@ -1752,7 +1762,11 @@ extern NSString *g_commitHash;
 		[self presentViewController:alert animated:YES completion:nil];
 	} else if (_isImportIPA) {
 		_isImportIPA = NO;
-		NSURL* url = urls.firstObject;
+        NSURL* url = urls.firstObject;
+        if (!url.isFileURL || ![url.pathExtension.lowercaseString isEqualToString:@"ipa"]) {
+            [Utils showError:self title:@"Select a Geometry Dash .ipa file" error:nil];
+            return;
+        }
 		if (url) {
 			[self dismissViewControllerAnimated:YES completion:nil];
 			dispatch_async(dispatch_get_main_queue(), ^{

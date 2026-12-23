@@ -1,4 +1,3 @@
-// TODO: fix logic if you use import ipa, and delete Geode.ios.dylib, you cant tap Download because it expects gd to be verified
 #import "EnterpriseCompare.h"
 #import "GeodeInstaller.h"
 #import "LCUtils/GCSharedUtils.h"
@@ -155,18 +154,19 @@ extern NSString* g_commitHash;
 	    [self.launchButton addTarget:self action:@selector(launchGame) forControlEvents:UIControlEventTouchUpInside];
 	} else {
 		[self.optionalTextLabel setHidden:NO];
-		if (![VerifyInstall verifyGDInstalled]) {
+		if (![VerifyInstall verifyGDInstalled] && ![VerifyInstall verifyGDAuthenticity]) {
 			self.launchButton.frame = CGRectMake(self.view.center.x - 85, CGRectGetMaxY(self.optionalTextLabel.frame) + 15, 110, 45);
 			self.settingsButton.frame = CGRectMake(self.view.center.x + 30, CGRectGetMaxY(self.optionalTextLabel.frame) + 15, 45, 45);
-			self.optionalTextLabel.text = @"Select your Geometry Dash IPA";
-			[self.launchButton setTitle:@"Import IPA" forState:UIControlStateNormal];
+			self.optionalTextLabel.text = @"launcher.status.not-verified".loc;
+			[self.launchButton setTitle:@"launcher.verify-gd".loc forState:UIControlStateNormal];
 			[self.launchButton setImage:[[UIImage systemImageNamed:@"checkmark.circle"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] forState:UIControlStateNormal];
-			[self.launchButton addTarget:self action:@selector(pickLocalGame) forControlEvents:UIControlEventTouchUpInside];
+			[self.launchButton addTarget:self action:@selector(verifyGame) forControlEvents:UIControlEventTouchUpInside];
 		} else if (![VerifyInstall verifyGDInstalled] || ![VerifyInstall verifyGeodeInstalled]) {
 			self.launchButton.frame = CGRectMake(self.launchButton.frame.origin.x, CGRectGetMaxY(self.optionalTextLabel.frame) + 10, 140, 45);
 			self.settingsButton.frame = CGRectMake(self.settingsButton.frame.origin.x, CGRectGetMaxY(self.optionalTextLabel.frame) + 10, 45, 45);
-			self.optionalTextLabel.text = @"launcher.status.not-installed".loc;
-			[self.launchButton setTitle:@"launcher.download".loc forState:UIControlStateNormal];
+			BOOL needsIPA = ![VerifyInstall verifyGDInstalled];
+            self.optionalTextLabel.text = needsIPA ? @"Select your Geometry Dash IPA" : @"launcher.status.not-installed".loc;
+			[self.launchButton setTitle:(needsIPA ? @"Install IPA" : @"launcher.download".loc) forState:UIControlStateNormal];
 			[self.launchButton setImage:[[UIImage systemImageNamed:@"tray.and.arrow.down"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
 							   forState:UIControlStateNormal];
 			[self.launchButton addTarget:self action:@selector(downloadGame) forControlEvents:UIControlEventTouchUpInside];
@@ -433,6 +433,10 @@ extern NSString* g_commitHash;
 - (void)viewDidLayoutSubviews {
 	[super viewDidLayoutSubviews];
 	[self updateState];
+}
+
+- (void)verifyGame {
+    [VerifyInstall startVerifyGDAuth:self];
 }
 
 - (void)pickLocalGame {

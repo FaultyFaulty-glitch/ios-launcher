@@ -88,7 +88,7 @@ BOOL hasDoneUpdate = NO;
 		[[Utils getPrefs] setObject:@"NO" forKey:@"PATCH_CHECKSUM"];
 		// https://github.com/khanhduytran0/LiveContainer/blob/d950e0501944282d757bc5c3b60557d8b64e43c9/LiveContainerSwiftUI/LCAppListView.swift#L348
 		NSFileManager* fm = [NSFileManager defaultManager];
-		[fm removeItemAtURL:[[LCPath bundlePath] URLByAppendingPathComponent:[Utils gdBundleName]] error:nil];
+
 		[fm createDirectoryAtURL:[LCPath bundlePath] withIntermediateDirectories:YES attributes:nil error:nil];
 		NSURL* payloadPath = [[fm temporaryDirectory] URLByAppendingPathComponent:@"Payload"];
 		NSError* error = nil;
@@ -145,7 +145,16 @@ BOOL hasDoneUpdate = NO;
 					break;
 				}
 			}
-			NSURL* appFolderPath = [payloadPath URLByAppendingPathComponent:appBundleName];
+			NSURL* appFolderPath = appBundleName ? [payloadPath URLByAppendingPathComponent:appBundleName] : nil;
+            NSDictionary *info = appFolderPath ? [NSDictionary dictionaryWithContentsOfURL:[appFolderPath URLByAppendingPathComponent:@"Info.plist"]] : nil;
+            if (![@"com.robtop.geometryjump" isEqual:info[@"CFBundleIdentifier"]] ||
+                ![fm fileExistsAtPath:[appFolderPath URLByAppendingPathComponent:@"GeometryJump"].path]) {
+                return dispatch_async(dispatch_get_main_queue(), ^{
+                    [root updateState];
+                    [Utils showError:root title:@"Select a compatible Geometry Dash IPA." error:nil];
+                });
+            }
+            [fm removeItemAtURL:[[LCPath bundlePath] URLByAppendingPathComponent:[Utils gdBundleName]] error:nil];
 			LCAppInfo* newAppInfo = [[LCAppInfo alloc] initWithBundlePath:appFolderPath.path];
 			NSString* appRelativePath = [NSString stringWithFormat:@"%@.app", [newAppInfo bundleIdentifier]];
 			NSURL* outputFolder = [[LCPath bundlePath] URLByAppendingPathComponent:appRelativePath];

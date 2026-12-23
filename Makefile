@@ -16,7 +16,7 @@ Geode_CODESIGN_FLAGS = -Sentitlements.xml
 endif
 
 Geode_FILES = $(wildcard src/*.m) $(wildcard src/*.mm) $(wildcard src/views/*.m) $(wildcard src/components/*.m) $(wildcard src/LCUtils/*.m) fishhook/fishhook.c $(wildcard MSColorPicker/MSColorPicker/*.m) $(wildcard GCDWebServer/GCDWebServer/*/*.m)
-Geode_FRAMEWORKS = UIKit CoreGraphics Security QuartzCore
+Geode_FRAMEWORKS = UIKit CoreGraphics Security QuartzCore MetalKit
 #Geode_CFLAGS = -fobjc-arc -IGCDWebServer/GCDWebServer/Core -IGCDWebServer/GCDWebServer/Requests -IGCDWebServer/GCDWebServer/Responses -Wno-deprecated-declarations
 Geode_CFLAGS = -Wno-error=deprecated-declarations -fobjc-arc -IGCDWebServer/GCDWebServer/Core -IGCDWebServer/GCDWebServer/Requests -IGCDWebServer/GCDWebServer/Responses
 #Geode_CCFLAGS = -std=c++20 -I./include

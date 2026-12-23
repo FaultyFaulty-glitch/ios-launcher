@@ -652,7 +652,7 @@ static NSString* invokeAppMain(NSString* selectedApp, NSString* selectedContaine
 	//  UIAGuestHooksInit();
 
 	// Preload executable to bypass RT_NOLOAD
-	if (!safeMode && (![gcUserDefaults objectForKey:@"USE_MAX_FPS"] || [gcUserDefaults boolForKey:@"USE_MAX_FPS"]) && UIScreen.mainScreen.maximumFramesPerSecond >= 120) {
+	if (!safeMode && [gcUserDefaults boolForKey:@"FORCE_PROMOTION"] && UIScreen.mainScreen.maximumFramesPerSecond >= 120) {
         if (@available(iOS 15.0, *)) InstallForceProMotion();
     }
     uint32_t appIndex = _dyld_image_count();
@@ -720,6 +720,8 @@ int GeodeMain(int argc, char* argv[]) {
 	NSLog(@"ignore: %@", dispatch_get_main_queue());
 	gcMainBundle = [NSBundle mainBundle];
 	gcUserDefaults = [Utils getPrefs];
+    NSNumber *oldFPS = [gcUserDefaults objectForKey:@"USE_MAX_FPS"];
+    [gcUserDefaults registerDefaults:@{@"FORCE_PROMOTION": oldFPS ?: @YES}];
 	gcSharedDefaults = [[NSUserDefaults alloc] initWithSuiteName:[GCSharedUtils appGroupID]];
 	gcAppUrlScheme = NSBundle.mainBundle.infoDictionary[@"CFBundleURLTypes"][0][@"CFBundleURLSchemes"][0];
 
