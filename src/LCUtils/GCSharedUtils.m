@@ -35,7 +35,7 @@ extern NSBundle* gcMainBundle;
 		void* taskSelf = SecTaskCreateFromSelf(NULL);
 		CFErrorRef error = NULL;
 		CFTypeRef cfans = SecTaskCopyValueForEntitlement(taskSelf, CFSTR("com.apple.developer.team-identifier"), &error);
-		if(CFGetTypeID(cfans) == CFStringGetTypeID()) {
+		if(cfans && CFGetTypeID(cfans) == CFStringGetTypeID()) {
 			ans = (__bridge NSString*)cfans;
 		}
 		CFRelease(taskSelf);

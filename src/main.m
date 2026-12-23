@@ -712,10 +712,6 @@ static void exceptionHandler(NSException* exception) {
 }
 
 int GeodeMain(int argc, char* argv[]) {
-    if (!NSClassFromString(@"LCSharedUtils")) {
-        NSLog(@"This launcher requires LiveContainer.");
-        return 1;
-    }
 	// This strangely fixes some apps getting stuck on black screen
 	NSLog(@"ignore: %@", dispatch_get_main_queue());
 	gcMainBundle = [NSBundle mainBundle];

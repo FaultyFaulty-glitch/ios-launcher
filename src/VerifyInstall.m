@@ -1,4 +1,5 @@
 #import "GeodeInstaller.h"
+#import "LCUtils/GCSharedUtils.h"
 #import "LCUtils/LCAppInfo.h"
 #import "LCUtils/LCAppModel.h"
 #import "LCUtils/LCUtils.h"
@@ -23,33 +24,51 @@ BOOL hasDoneUpdate = NO;
 
 + (BOOL)canLaunchAppWithBundleID:(NSString*)bundleID {
 	Class LSApplicationWorkspace_class = objc_getClass("LSApplicationWorkspace");
-	if (!LSApplicationWorkspace_class)
+	if (![LSApplicationWorkspace_class respondsToSelector:@selector(defaultWorkspace)])
 		return NO;
 	id workspace = [LSApplicationWorkspace_class performSelector:@selector(defaultWorkspace)];
 	if (!workspace)
 		return NO;
 	SEL selector = NSSelectorFromString(@"openApplicationWithBundleID:");
-	NSInvocation* invocation = [NSInvocation invocationWithMethodSignature:[workspace methodSignatureForSelector:selector]];
+	NSMethodSignature *signature = [workspace methodSignatureForSelector:selector];
+    if (!signature || signature.numberOfArguments != 3 || signature.methodReturnLength != sizeof(BOOL))
+        return NO;
+    NSInvocation* invocation = [NSInvocation invocationWithMethodSignature:signature];
 	[invocation setTarget:workspace];
 	[invocation setSelector:selector];
 	[invocation setArgument:&bundleID atIndex:2];
 
 	[invocation invoke];
-	// BOOL canLaunch = [workspace performSelector:@selector(openApplicationWithBundleID:) withObject:bundleID];
-	[NSThread sleepForTimeInterval:1.0];
-	BOOL canLaunch;
+	BOOL canLaunch = NO;
 	[invocation getReturnValue:&canLaunch];
 	return canLaunch;
 }
 
 + (void)startVerifyGDAuth:(RootViewController*)root {
-	UIAlertController* alert = [UIAlertController alertControllerWithTitle:@"launcher.verify-gd.title".loc message:@"launcher.verify-gd.msg".loc
+	UIAlertController* alert = [UIAlertController alertControllerWithTitle:@"launcher.verify-gd.title".loc message:@"Open Geometry Dash to check your Home Screen installation. Leave the field blank for automatic detection, or enter the 10-character SideStore team ID. Return here to install your IPA for mods."
 															preferredStyle:UIAlertControllerStyleAlert];
 
-	UIAlertAction* launchAction = [UIAlertAction actionWithTitle:@"common.ok".loc style:UIAlertActionStyleDefault handler:^(UIAlertAction* _Nonnull action) {
-		BOOL canLaunch = [VerifyInstall canLaunchAppWithBundleID:@"com.robtop.geometryjump"];
+	[alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.placeholder = @"SideStore team ID (optional)";
+        field.autocapitalizationType = UITextAutocapitalizationTypeAllCharacters;
+        field.autocorrectionType = UITextAutocorrectionTypeNo;
+    }];
+    __weak UIAlertController *weakAlert = alert;
+    UIAlertAction* launchAction = [UIAlertAction actionWithTitle:@"common.ok".loc style:UIAlertActionStyleDefault handler:^(UIAlertAction* _Nonnull action) {
+		NSString *base = @"com.robtop.geometryjump";
+        NSString *team = [[weakAlert.textFields.firstObject.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] uppercaseString];
+        BOOL automatic = !team.length;
+        if (automatic) {
+            NSString *suffix = NSBundle.mainBundle.bundleIdentifier.pathExtension;
+            team = suffix.length == 10 ? suffix.uppercaseString : [GCSharedUtils teamIdentifier];
+        }
+        NSCharacterSet *invalid = [[NSCharacterSet characterSetWithCharactersInString:@"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"] invertedSet];
+        BOOL valid = team.length == 10 && [team rangeOfCharacterFromSet:invalid].location == NSNotFound;
+        BOOL canLaunch = valid && [VerifyInstall canLaunchAppWithBundleID:[base stringByAppendingFormat:@".%@", team]];
+        if (automatic && !canLaunch)
+            canLaunch = [VerifyInstall canLaunchAppWithBundleID:base];
 		if (!canLaunch) {
-			UIAlertController* resultAlert = [UIAlertController alertControllerWithTitle:@"Error" message:@"launcher.verify-gd.error".loc
+			UIAlertController* resultAlert = [UIAlertController alertControllerWithTitle:@"Error" message:@"Could not open Geometry Dash. Check that the app opens from your Home Screen and that its SideStore signing is current. Try its team ID or use Settings → Install IPA."
 																		  preferredStyle:UIAlertControllerStyleAlert];
 			UIAlertAction* okAction = [UIAlertAction actionWithTitle:@"common.ok".loc style:UIAlertActionStyleDefault handler:nil];
 			[resultAlert addAction:okAction];
